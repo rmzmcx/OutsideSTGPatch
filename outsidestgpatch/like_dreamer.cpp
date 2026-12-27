@@ -1,5 +1,6 @@
 #include "config.h"
 #include "overlay.h"
+#include "frame_interpolation_method_B/layer_cache.h"
 #include <detours.h>
 #include <intrin.h>
 #include <algorithm>
@@ -53,10 +54,14 @@ HRESULT dispatch(void* object, uintptr_t argument, UINT flags) {
     // Slot 8 is also used for adapter and RTV GetDesc. Preserve their full-width pointers.
     if (reinterpret_cast<uintptr_t>(_ReturnAddress()) != base + 0x21112B)
         return gameDispatch(object, argument, flags);
-    return Overlay::present(static_cast<IDXGISwapChain*>(object), static_cast<UINT>(argument), flags);
+    const UINT interval = MethodB::presenting() ? 0 : static_cast<UINT>(argument);
+    const HRESULT result = Overlay::present(static_cast<IDXGISwapChain*>(object), interval, flags);
+    if (result == S_OK && !(flags & DXGI_PRESENT_TEST)) MethodB::onPresented();
+    return result;
 }
 
 int releaseGraphics() {
+    MethodB::reset();
     Overlay::shutdown();
     return gameReleaseGraphics();
 }
@@ -71,7 +76,8 @@ BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
         return DetourAttach(reinterpret_cast<PVOID*>(&entry), reinterpret_cast<PVOID>(hook));
     };
     if (attach(gameCreateHwnd, createHwnd) || attach(gameCreateLegacy, createLegacy) ||
-        attach(gameDispatch, dispatch) || attach(gameReleaseGraphics, releaseGraphics)) {
+        attach(gameDispatch, dispatch) || attach(gameReleaseGraphics, releaseGraphics) ||
+        !MethodB::install(base)) {
         DetourTransactionAbort();
         return FALSE;
     }

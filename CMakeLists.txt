@@ -36,6 +36,7 @@ add_library(OutsideSTGPatch SHARED
     outsidestgpatch/like_dreamer.cpp
     outsidestgpatch/config.cpp
     outsidestgpatch/d3d11_overlay.cpp
+    outsidestgpatch/frame_interpolation_method_B/layer_cache.cpp
     outsidestgpatch/menu.cpp)
 target_link_libraries(OutsideSTGPatch PRIVATE imgui d3dcompiler dwmapi comctl32)
 target_link_options(OutsideSTGPatch PRIVATE /EXPORT:DetourFinishHelperProcess,@1)

@@ -1,5 +1,6 @@
 #include "config.h"
 #include "overlay.h"
+#include "frame_interpolation_method_B/layer_cache.h"
 #include <imgui.h>
 
 namespace Menu {
@@ -54,10 +55,29 @@ const char* effectName(DXGI_SWAP_EFFECT effect) {
     }
 }
 
+void interpolationStatus() {
+    const auto& config = Config::current;
+    const auto& counts = MethodB::status();
+    ImGui::TextUnformatted(tr("补帧状况（上一逻辑帧）", "Interpolation (last logic frame)", "補間状況（直前の論理フレーム）"));
+    ImGui::Text("%s: %d / %d", tr("实际补帧 / 计划补帧", "Presented / planned extras", "表示済み / 予定の補間枚数"),
+        counts.presented, counts.planned);
+    auto objects = [](const char* name, bool enabled, int count) {
+        if (enabled) ImGui::Text("%s: %d", name, count);
+        else ImGui::TextDisabled("%s: %s", name, tr("关闭", "Off", "オフ"));
+    };
+    objects(tr("自机", "Player", "自機"), config.playerBody, counts.body);
+    objects(tr("子机", "Options", "オプション"), config.playerBody, counts.options);
+    objects(tr("自机弹", "Player shots", "自機ショット"), config.playerShots, counts.shots);
+    objects(tr("敌弹", "Enemy bullets", "敵弾"), config.enemyBullets, counts.bullets);
+    ImGui::Separator();
+}
+
 void infoTab(const DXGI_SWAP_CHAIN_DESC& desc, UINT interval, float presentRate) {
     ImGui::TextUnformatted("Like Dreamer v2.20  |  x64  |  Direct3D 11");
     ImGui::Separator();
     ImGui::Text("%s: %.2f fps", tr("呈现帧率", "Present rate", "表示フレームレート"), presentRate);
+    if (Config::current.rateMode != RateMode::Off)
+        ImGui::Text("%s: %d fps", tr("B 方案目标", "Method B target", "方式 B の目標"), MethodB::targetRate());
     ImGui::Text("%s: %u × %u  (%s)", tr("分辨率", "Resolution", "解像度"),
         desc.BufferDesc.Width, desc.BufferDesc.Height,
         desc.Windowed ? tr("窗口", "Windowed", "ウィンドウ") : tr("全屏", "Fullscreen", "フルスクリーン"));
@@ -69,6 +89,8 @@ void infoTab(const DXGI_SWAP_CHAIN_DESC& desc, UINT interval, float presentRate)
             "Flip Discard unavailable. Using the game's swap chain.",
             "Flip Discard を適用できなかったため、ゲームの設定を使用しています。"));
     ImGui::Separator();
+    if (Config::current.showInterpolation && Config::current.rateMode != RateMode::Off)
+        interpolationStatus();
     ImGui::TextDisabled("OutsideSTGPatch v1.0");
 }
 
@@ -83,6 +105,45 @@ void option(const char* label, bool& value, const char* help, bool restart) {
     }
 }
 
+void interpolationOptions() {
+    auto& config = Config::current;
+    ImGui::TextUnformatted(tr("补帧（B 方案）", "Frame interpolation (Method B)", "フレーム補間（方式 B）"));
+    ImGui::SameLine();
+    ImGui::TextDisabled("(?)");
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", tr("整数倍模式取屏幕刷新率以内最大的 60 fps 整数倍。\n目标高于 60 fps 时，战斗中外推所选对象，菜单和暂停时重复呈现完整画面。\nReplay 快进时停止补帧。",
+            "Whole uses the highest multiple of 60 within the display rate.\nAbove 60 fps, selected objects are extrapolated in combat. Menus and pauses repeat the full frame.\nReplay fast-forward skips extra frames.",
+            "整数倍はリフレッシュレート以下の最大の 60 fps の倍数です。\n目標が 60 fps を超えると、戦闘中は選択した対象を外挿し、メニューや一時停止中は同じ画面を再表示します。\nリプレイ早送り中は補間を停止します。"));
+    const char* choices[] = {
+        tr("关闭", "Off", "オフ"), tr("跟随刷新率", "Display", "画面に合わせる"),
+        tr("最大整数倍", "Whole", "最大整数倍"), tr("指定倍数", "Multiplier", "倍率指定"),
+        tr("固定帧率", "Fixed FPS", "固定 FPS")
+    };
+    for (int i = 0; i < 5; ++i) {
+        if (i && i != 3) ImGui::SameLine();
+        const auto mode = static_cast<RateMode>(i);
+        if (ImGui::RadioButton(choices[i], mode == config.rateMode)) {
+            config.rateMode = mode;
+            Config::save();
+        }
+    }
+    if (config.rateMode == RateMode::Multiple || config.rateMode == RateMode::Fixed) {
+        const bool fixed = config.rateMode == RateMode::Fixed;
+        int& value = fixed ? config.fixedRate : config.multiple;
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12);
+        ImGui::SliderInt("##rate", &value, fixed ? 60 : 2, fixed ? 1980 : 33,
+            fixed ? "%d fps" : "%d ×", ImGuiSliderFlags_AlwaysClamp);
+        if (ImGui::IsItemDeactivatedAfterEdit()) Config::save();
+    }
+    ImGui::BeginDisabled(config.rateMode == RateMode::Off);
+    if (ImGui::Checkbox(tr("自机与子机", "Player and options", "自機とオプション"), &config.playerBody)) Config::save();
+    ImGui::SameLine();
+    if (ImGui::Checkbox(tr("自机弹", "Player shots", "自機ショット"), &config.playerShots)) Config::save();
+    ImGui::SameLine();
+    if (ImGui::Checkbox(tr("敌弹", "Enemy bullets", "敵弾"), &config.enemyBullets)) Config::save();
+    ImGui::EndDisabled();
+}
+
 void configTab() {
     auto& config = Config::current;
     ImGui::Text("%s: OutsideSTGPatch.ini", tr("当前配置文件", "Active config", "設定ファイル"));
@@ -95,11 +156,16 @@ void configTab() {
     option(tr("显示启动提示", "Show startup notice", "起動時に通知を表示"), config.hint,
         tr("启动时在右下角显示打开面板的按键。", "Show the overlay key at startup.",
             "起動時に画面右下にパネルのキーを表示します。"), false);
+    option(tr("显示补帧状况", "Show interpolation status", "補間状況を表示"), config.showInterpolation,
+        tr("在信息页显示实际补帧数、计划补帧数和各类对象数量。",
+            "Show presented and planned extra frames and object counts in Info.",
+            "情報タブに補間の表示枚数と予定枚数、対象ごとの数を表示します。"), false);
     ImGui::TextDisabled("[Rendering]");
     option(tr("强制游戏使用 Flip Discard", "Force Flip Discard", "Flip Discard を強制する"),
         config.flipDiscard, tr("创建交换链时请求 Flip Discard，可在信息页查看实际模式。",
             "Request Flip Discard at startup. Check the active mode in Info.",
             "起動時に Flip Discard を要求します。現在の設定は情報タブで確認できます。"), true);
+    interpolationOptions();
 }
 }
 

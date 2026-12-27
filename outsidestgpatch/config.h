@@ -10,10 +10,19 @@ struct Hotkey {
     std::string text() const;
 };
 
+enum class RateMode { Off, Display, Whole, Multiple, Fixed };
+
 struct Settings {
     bool overlay = true;
     bool hint = true;
+    bool showInterpolation = false;
+    bool playerBody = true;
+    bool playerShots = true;
+    bool enemyBullets = true;
     bool flipDiscard = true;
+    RateMode rateMode = RateMode::Display;
+    int multiple = 2;
+    int fixedRate = 144;
     int language = 0;
     Hotkey hotkey;
 };
