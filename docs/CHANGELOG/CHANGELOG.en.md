@@ -1,5 +1,15 @@
 # Changelog
 
+- **Added Method B frame interpolation for Like Dreamer with separate controls for the player and options, player shots, and enemy bullets.** (`6a4f8f4`)
+
+  To smooth motion on high-refresh-rate displays, Method B extrapolates positions from game input and object movement data. Game logic still runs at 60 fps. Extra frames redraw the visible dialogue text so letters appear at the original pace and sound effects play only once.
+
+  The target follows the display refresh rate by default. You can also choose the highest whole multiple of 60 within that rate, specify a multiplier, set a fixed rate or turn interpolation off. For targets such as 144 fps, the patch distributes extra frames across several logic frames. Menus and pauses repeat the full image. Replay fast-forward skips extra frames.
+
+  Enable “Show interpolation status” in Config to see planned and actual extra frames and object counts for the previous logic frame in Info.
+
+  Some special player attacks are still unsupported. Lasers have no dedicated interpolation yet.
+
 - **Double-click the launcher to start Like Dreamer. The overlay loads fonts by language and uses the game’s cursor.** (`b72ab3d`)
 
   Double-click `osp_loader.exe` to start the game with the patch. You no longer need to edit the Steam launch options.
