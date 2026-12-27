@@ -7,20 +7,13 @@ namespace {
 bool open;
 bool capturing;
 ULONGLONG hintUntil;
-bool chinese;
-bool japanese;
+std::string fontPaths[3];
+int fontLanguage = -1;
 
 const char* tr(const char* zh, const char* en, const char* ja) {
-    if (Config::current.language == 0 && chinese) return zh;
-    if (Config::current.language == 2 && japanese) return ja;
+    if (fontLanguage == 0) return zh;
+    if (fontLanguage == 2) return ja;
     return en;
-}
-
-bool addFont(const std::string& path, bool merge) {
-    if (GetFileAttributesA(path.c_str()) == INVALID_FILE_ATTRIBUTES) return false;
-    ImFontConfig font;
-    font.MergeMode = merge;
-    return ImGui::GetIO().Fonts->AddFontFromFileTTF(path.c_str(), 20.0f, &font) != nullptr;
 }
 
 void keysTab() {
@@ -41,10 +34,11 @@ void keysTab() {
             "新しいキーを押してください。Esc でキャンセル"));
     ImGui::Separator();
     ImGui::TextUnformatted(tr("语言", "Language", "言語"));
-    const char* labels[] = {chinese ? "简体中文" : "Chinese", "English", japanese ? "日本語" : "Japanese"};
+    const char* labels[] = {tr("简体中文", "Simplified Chinese", "中国語（簡体字）"),
+                            "English", tr("日语", "Japanese", "日本語")};
     for (int i = 0; i < 3; ++i) {
         if (i) ImGui::SameLine();
-        ImGui::BeginDisabled((i == 0 && !chinese) || (i == 2 && !japanese));
+        ImGui::BeginDisabled(i != 1 && fontPaths[i].empty());
         if (ImGui::RadioButton(labels[i], &config.language, i)) Config::save();
         ImGui::EndDisabled();
     }
@@ -113,13 +107,33 @@ void initialize() {
     char windows[MAX_PATH];
     GetWindowsDirectoryA(windows, MAX_PATH);
     const auto fonts = std::string(windows) + "\\Fonts\\";
-    chinese = addFont(fonts + "msyh.ttc", false) || addFont(fonts + "simsun.ttc", false);
-    japanese = addFont(fonts + "YuGothM.ttc", chinese) || addFont(fonts + "msgothic.ttc", chinese);
-    if (!chinese && !japanese) ImGui::GetIO().Fonts->AddFontDefault();
-    auto& language = Config::current.language;
-    if ((language == 0 && !chinese) || (language == 2 && !japanese)) language = 1;
+    auto findFont = [&](const char* first, const char* second) -> std::string {
+        for (auto name : {first, second}) {
+            auto path = fonts + name;
+            if (GetFileAttributesA(path.c_str()) != INVALID_FILE_ATTRIBUTES) return path;
+        }
+        return {};
+    };
+    fontPaths[0] = findFont("msyh.ttc", "simsun.ttc");
+    fontPaths[1] = findFont("segoeui.ttf", "tahoma.ttf");
+    fontPaths[2] = findFont("YuGothM.ttc", "msgothic.ttc");
+    fontLanguage = -1;
     hintUntil = Config::current.hint ? GetTickCount64() + 3000 : 0;
     capturing = false;
+}
+
+// Change fonts between frames so the previous frame can finish with its own atlas.
+void prepareFont() {
+    auto& language = Config::current.language;
+    if (fontLanguage == language) return;
+    auto* atlas = ImGui::GetIO().Fonts;
+    atlas->Clear();
+    const auto& path = fontPaths[language];
+    if (path.empty() || !atlas->AddFontFromFileTTF(path.c_str(), 20.0f)) {
+        language = 1;
+        atlas->AddFontDefault();
+    }
+    fontLanguage = language;
 }
 
 bool handleKey(UINT key) {
@@ -151,9 +165,7 @@ bool visible() {
 }
 
 void draw(const DXGI_SWAP_CHAIN_DESC& desc, UINT interval, float presentRate) {
-    auto& io = ImGui::GetIO();
-    io.MouseDrawCursor = open;
-    const auto size = io.DisplaySize;
+    const auto size = ImGui::GetIO().DisplaySize;
     if (!open) {
         ImGui::SetNextWindowPos({size.x - 12, size.y - 12}, ImGuiCond_Always, {1, 1});
         ImGui::SetNextWindowBgAlpha(.55f);

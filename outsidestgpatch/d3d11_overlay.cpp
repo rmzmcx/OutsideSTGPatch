@@ -56,6 +56,7 @@ void draw(IDXGISwapChain* chain, const DXGI_SWAP_CHAIN_DESC& desc, UINT interval
     ImGui_ImplWin32_NewFrame();
     auto& io = ImGui::GetIO();
     if (io.DisplaySize.x <= 0 || io.DisplaySize.y <= 0) return;
+    Menu::prepareFont();
     io.DisplayFramebufferScale = {desc.BufferDesc.Width / io.DisplaySize.x,
                                   desc.BufferDesc.Height / io.DisplaySize.y};
     const float scale = std::clamp(io.DisplaySize.y / 720.f, .8f, 2.f);

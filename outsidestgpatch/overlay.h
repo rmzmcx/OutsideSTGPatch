@@ -9,6 +9,7 @@ namespace Overlay {
 
 namespace Menu {
     void initialize();
+    void prepareFont();
     bool handleKey(UINT key);
     bool visible();
     void draw(const DXGI_SWAP_CHAIN_DESC& desc, UINT interval, float presentRate);

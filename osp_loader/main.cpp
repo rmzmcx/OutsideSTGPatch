@@ -33,6 +33,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     if (!supportedGame(game))
         return fail(L"This build supports Like Dreamer v2.20 (x64).");
 
+    // Direct launches inherit no app ID from the Steam client.
+    if (!GetEnvironmentVariableW(L"SteamAppId", nullptr, 0)) {
+        constexpr auto appId = L"1867740";
+        SetEnvironmentVariableW(L"SteamAppId", appId);
+        SetEnvironmentVariableW(L"SteamGameId", appId);
+    }
+
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION process{};
