@@ -20,6 +20,9 @@ struct Sprite {
 static_assert(sizeof(Sprite) == 72 && offsetof(Sprite, next) == 64);
 
 struct Vec { float x, y; };
+inline Vec operator+(Vec a, Vec b) { return {a.x + b.x, a.y + b.y}; }
+inline Vec operator-(Vec a, Vec b) { return {a.x - b.x, a.y - b.y}; }
+
 struct Shot {
     int alive, age, type;
     Vec position;
@@ -44,16 +47,46 @@ Sprite* tail();
 Sprite* after(Sprite* previous);
 void bindSprite(Sprite* node, Vec delta);
 
+// Match only within this update. A missing optional sprite must not consume
+// the following projectile's draw calls.
+inline Sprite* takeSprite(Sprite*& cursor, int layer, Vec center, int image = -1) {
+    for (auto* s = cursor; s; s = s->next) {
+        if (s->layer != layer || s->x != center.x || s->y != center.y) continue;
+        if (image != -1 && s->image != image) continue;
+        cursor = s->next;
+        return s;
+    }
+    return nullptr;
+}
+
+inline void bindOrbit(Sprite* sprite, Vec nextCenter, int nextAngle, double nextRadius) {
+    const auto next = nextCenter + velocity(uint16_t(nextAngle), nextRadius);
+    bindSprite(sprite, next - Vec{sprite->x, sprite->y});
+}
+
+// Both games draw a barrier as two overlapping discs followed by lights.
+inline bool bindDiscs(Sprite*& cursor, const Shot& shot, int image, Vec next) {
+    auto* first = takeSprite(cursor, 60, shot.position, image);
+    if (!first || !cursor || cursor->layer != 60 || cursor->image != image) return false;
+    const auto delta = next - shot.position;
+    bindSprite(first, delta);
+    bindSprite(cursor, delta);
+    cursor = cursor->next;
+    ++pending.shots;
+    return true;
+}
+
 template<class T> Vec linear(const T& bullet, Vec) {
     return velocity(bullet.angle, bullet.speed);
 }
 
 // Some patterns use the speed field for rotation and write a transformed point.
 template<class T> Vec displacement(const T& bullet, Vec before) {
-    return {bullet.position.x - before.x, bullet.position.y - before.y};
+    return bullet.position - before;
 }
 
-template<class T, int offset, Vec (*motion)(const T&, Vec) = linear<T>>
+template<class T, int offset, Vec (*motion)(const T&, Vec) = linear<T>,
+         bool (*include)(const Sprite&) = nullptr>
 struct EnemyHook {
     static inline uintptr_t (*original)(T*, uintptr_t);
 
@@ -66,8 +99,12 @@ struct EnemyHook {
 
         const auto delta = motion(*bullet, before);
         ++pending.bullets;
-        for (auto* s = after(previous); s; s = s->next)
+        for (auto* s = after(previous); s; s = s->next) {
+            if constexpr (include != nullptr) {
+                if (!include(*s)) continue;
+            }
             bindSprite(s, delta);
+        }
         return result;
     }
 
