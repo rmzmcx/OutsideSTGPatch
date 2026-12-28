@@ -1,5 +1,17 @@
 # Changelog
 
+- **Added a bottom-left presentation rate readout that keeps updating when you switch windows.** (`6c5318c`)
+
+  Enable “Show present rate at bottom left” in Config to check the actual rate without opening Info. It defaults to off (`ShowOverlay=0` under `[Imgui]`). The counter measures successful presentations every half second, including extra frames. It also works with interpolation off.
+
+  If the game stops presenting frames in the background but still processes window messages, the readout drops to 0.0 fps so the last foreground reading does not linger. The readout only shows the presentation rate. It does not measure input latency.
+
+- **Added a per-game reset, interpolation object selection while interpolation is off, and numeric rate controls.** (`372d772`)
+
+  “Reset current config” restores all defaults for the current game, including the language and overlay key. You can select the player and options, player shots, and enemy bullets in advance. Your choices take effect when you turn interpolation back on.
+
+  To set precise targets, type a multiplier or fixed frame rate directly. The minus and plus buttons adjust the multiplier by 1 or the rate by 10 fps. Hold Ctrl for steps of 10 or 60 fps, respectively. The fixed rate now defaults to 120 fps. Previously saved rates are unchanged. The input ranges are still 2–33× and 60–1980 fps.
+
 - **Added CosmoDreamer v2.40 support and moved each game's integration into its own source file.** (`e5788ca`)
 
   Double-click `osp_loader.exe` in the CosmoDreamer folder to start the game with the patch. The trilingual menu lets you configure Flip Discard and Method B frame interpolation and view interpolation statistics. Each game keeps its own settings in `OutsideSTGPatch.ini` in its game folder.
