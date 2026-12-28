@@ -1,6 +1,6 @@
 #include "config.h"
 #include "overlay.h"
-#include "frame_interpolation_method_B/layer_cache.h"
+#include "frame_interpolation/presentation_schedule.h"
 #include <algorithm>
 #include <commctrl.h>
 #include <d3d11.h>
@@ -88,7 +88,7 @@ HRESULT present(IDXGISwapChain* chain, UINT interval, UINT flags) {
     ComPtr<ID3D11Device> current;
     if (FAILED(chain->GetDesc(&desc)) || FAILED(chain->GetDevice(IID_PPV_ARGS(&current))))
         return chain->Present(interval, flags);
-    MethodB::updateDisplay(desc.OutputWindow);
+    Presentation::updateDisplay(desc.OutputWindow);
     if (!Config::startup().overlay && !Config::startup().flipDiscard)
         return chain->Present(interval, flags);
     if (device != current || (window && window != desc.OutputWindow)) {

@@ -1,4 +1,6 @@
 #include "config.h"
+#include "game.h"
+#include "frame_interpolation/presentation_schedule.h"
 #include "overlay.h"
 #include "frame_interpolation_method_B/layer_cache.h"
 #include <imgui.h>
@@ -73,11 +75,11 @@ void interpolationStatus() {
 }
 
 void infoTab(const DXGI_SWAP_CHAIN_DESC& desc, UINT interval, float presentRate) {
-    ImGui::TextUnformatted("Like Dreamer v2.20  |  x64  |  Direct3D 11");
+    ImGui::Text("%s  |  x64  |  Direct3D 11", currentGame->title);
     ImGui::Separator();
     ImGui::Text("%s: %.2f fps", tr("呈现帧率", "Present rate", "表示フレームレート"), presentRate);
     if (Config::current.rateMode != RateMode::Off)
-        ImGui::Text("%s: %d fps", tr("B 方案目标", "Method B target", "方式 B の目標"), MethodB::targetRate());
+        ImGui::Text("%s: %d fps", tr("B 方案目标", "Method B target", "方式 B の目標"), Presentation::targetRate());
     ImGui::Text("%s: %u × %u  (%s)", tr("分辨率", "Resolution", "解像度"),
         desc.BufferDesc.Width, desc.BufferDesc.Height,
         desc.Windowed ? tr("窗口", "Windowed", "ウィンドウ") : tr("全屏", "Fullscreen", "フルスクリーン"));

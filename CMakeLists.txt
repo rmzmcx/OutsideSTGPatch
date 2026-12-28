@@ -33,7 +33,10 @@ add_library(imgui STATIC
 target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
 
 add_library(OutsideSTGPatch SHARED
-    outsidestgpatch/like_dreamer.cpp
+    outsidestgpatch/game.cpp
+    outsidestgpatch/games/like_dreamer.cpp
+    outsidestgpatch/games/cosmo_dreamer.cpp
+    outsidestgpatch/frame_interpolation/presentation_schedule.cpp
     outsidestgpatch/config.cpp
     outsidestgpatch/d3d11_overlay.cpp
     outsidestgpatch/frame_interpolation_method_B/layer_cache.cpp

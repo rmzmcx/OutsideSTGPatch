@@ -1,14 +1,21 @@
 #include "config.h"
+#include "game.h"
 #include "overlay.h"
 #include "frame_interpolation_method_B/layer_cache.h"
-#include <detours.h>
+#include "games/hooks.h"
 #include <intrin.h>
 #include <algorithm>
 #include <type_traits>
 
 namespace {
-// Like Dreamer v2.20, x64. All offsets are relative to the executable.
-const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(L"LikeDreamer.exe"));
+const Game* detectGame() {
+    const auto executable = GetModuleHandleW(nullptr);
+    for (const auto& game : supportedGames)
+        if (GetModuleHandleW(game.executable) == executable) return &game;
+    return nullptr;
+}
+
+uintptr_t presentReturn;
 
 template<class Desc, class Create>
 HRESULT createChain(const Desc* original, Create create) {
@@ -34,10 +41,10 @@ HRESULT createLegacy(const DXGI_SWAP_CHAIN_DESC* desc, IDXGISwapChain** chain);
 HRESULT dispatch(void* object, uintptr_t argument, UINT flags);
 int releaseGraphics();
 
-auto gameCreateHwnd = reinterpret_cast<decltype(&createHwnd)>(base + 0x21F6E0);
-auto gameCreateLegacy = reinterpret_cast<decltype(&createLegacy)>(base + 0x21FA10);
-auto gameDispatch = reinterpret_cast<decltype(&dispatch)>(base + 0x21EF50);
-auto gameReleaseGraphics = reinterpret_cast<decltype(&releaseGraphics)>(base + 0x20E0B0);
+decltype(&createHwnd) gameCreateHwnd;
+decltype(&createLegacy) gameCreateLegacy;
+decltype(&dispatch) gameDispatch;
+decltype(&releaseGraphics) gameReleaseGraphics;
 
 HRESULT createHwnd(IUnknown* device, HWND window, const DXGI_SWAP_CHAIN_DESC1* desc,
     const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* fullscreen, IDXGIOutput* output, IDXGISwapChain1** chain) {
@@ -52,7 +59,7 @@ HRESULT createLegacy(const DXGI_SWAP_CHAIN_DESC* desc, IDXGISwapChain** chain) {
 
 HRESULT dispatch(void* object, uintptr_t argument, UINT flags) {
     // Slot 8 is also used for adapter and RTV GetDesc. Preserve their full-width pointers.
-    if (reinterpret_cast<uintptr_t>(_ReturnAddress()) != base + 0x21112B)
+    if (reinterpret_cast<uintptr_t>(_ReturnAddress()) != presentReturn)
         return gameDispatch(object, argument, flags);
     const UINT interval = MethodB::presenting() ? 0 : static_cast<UINT>(argument);
     const HRESULT result = Overlay::present(static_cast<IDXGISwapChain*>(object), interval, flags);
@@ -67,17 +74,28 @@ int releaseGraphics() {
 }
 }
 
+const Game* const currentGame = detectGame();
+
+bool Hooks::installGraphics(const Graphics& graphics) {
+    presentReturn = base + graphics.presentReturn;
+    return attach(gameCreateHwnd, graphics.createHwnd, createHwnd) &&
+           attach(gameCreateLegacy, graphics.createLegacy, createLegacy) &&
+           attach(gameDispatch, graphics.dispatch, dispatch) &&
+           attach(gameReleaseGraphics, graphics.release, releaseGraphics);
+}
+
 BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
     if (reason != DLL_PROCESS_ATTACH || DetourIsHelperProcess()) return TRUE;
     DetourRestoreAfterWith();
-    if (!base || DetourTransactionBegin() != NO_ERROR) return FALSE;
+    if (!currentGame || DetourTransactionBegin() != NO_ERROR) return FALSE;
     DetourUpdateThread(GetCurrentThread());
-    auto attach = []<typename Fn>(Fn& entry, Fn hook) {
-        return DetourAttach(reinterpret_cast<PVOID*>(&entry), reinterpret_cast<PVOID>(hook));
-    };
-    if (attach(gameCreateHwnd, createHwnd) || attach(gameCreateLegacy, createLegacy) ||
-        attach(gameDispatch, dispatch) || attach(gameReleaseGraphics, releaseGraphics) ||
-        !MethodB::install(base)) {
+    Hooks::base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    bool installed = false;
+    switch (currentGame->id) {
+    case GameId::LikeDreamer: installed = Hooks::installLikeDreamer(); break;
+    case GameId::CosmoDreamer: installed = Hooks::installCosmoDreamer(); break;
+    }
+    if (!installed) {
         DetourTransactionAbort();
         return FALSE;
     }
