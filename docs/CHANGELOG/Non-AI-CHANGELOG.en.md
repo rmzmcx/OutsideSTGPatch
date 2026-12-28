@@ -1,0 +1,15 @@
+## v1.0
+- Added support for `Like Dreamer` (v2.20) and `CosmoDreamer` (v2.40).
+  - Both game versions were the latest available on Steam when this version of the patch was released.
+- Added an option to force the game to use `Flip Discard`, enabled by default.
+- Added frame interpolation, enabled by default. It uses an approach similar to Method B in the OILP branch I maintain, extrapolating positions from game input and object motion data.
+  - As in the OILP branch, frame interpolation does not affect the game's logic frame rate.
+  - You can choose how to set the target frame rate. By default, it follows the display refresh rate.
+  - You can enable interpolation separately for `Player and options`, `Player shots`, and `Enemy bullets`.
+- Added an in-game `Overlay` that shows the actual presentation frame rate in the lower-left corner, disabled by default.
+- The game configuration file is saved in the game's root directory.
+- Added an in-game ImGui settings panel for viewing information and editing the game configuration file.
+  - Supports Chinese, English, and Japanese.
+  - Restore the default settings with one click.
+  - Customize the panel hotkey.
+  - View the actual and target presentation frame rates and the number of objects in each category.
