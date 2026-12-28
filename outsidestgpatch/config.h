@@ -22,7 +22,7 @@ struct Settings {
     bool flipDiscard = true;
     RateMode rateMode = RateMode::Display;
     int multiple = 2;
-    int fixedRate = 144;
+    int fixedRate = 120;
     int language = 0;
     Hotkey hotkey;
 };

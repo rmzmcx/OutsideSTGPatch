@@ -4,6 +4,7 @@
 #include "overlay.h"
 #include "frame_interpolation_method_B/layer_cache.h"
 #include <imgui.h>
+#include <algorithm>
 
 namespace Menu {
 namespace {
@@ -107,6 +108,30 @@ void option(const char* label, bool& value, const char* help, bool restart) {
     }
 }
 
+void rateInput(bool fixed) {
+    auto& config = Config::current;
+    int& value = fixed ? config.fixedRate : config.multiple;
+    // Keep partially typed numbers out of the presentation scheduler.
+    static int draft;
+    static int editFrame = -1;
+    static RateMode editing = RateMode::Off;
+    if (editing != config.rateMode || editFrame != ImGui::GetFrameCount() - 1)
+        draft = value;
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10);
+    ImGui::InputInt(fixed ? "##fixed_rate" : "##per_frame",
+        &draft, fixed ? 10 : 1, fixed ? 60 : 10);
+    const bool active = ImGui::IsItemActive();
+    editing = active ? config.rateMode : RateMode::Off;
+    editFrame = ImGui::GetFrameCount();
+    const int next = std::clamp(draft, fixed ? 60 : 2, fixed ? 1980 : 33);
+    if (!active && draft != value && next != value) {
+        value = next;
+        Config::save();
+    }
+    ImGui::SameLine();
+    ImGui::TextUnformatted(fixed ? "fps" : "×");
+}
+
 void interpolationOptions() {
     auto& config = Config::current;
     ImGui::TextUnformatted(tr("补帧（B 方案）", "Frame interpolation (Method B)", "フレーム補間（方式 B）"));
@@ -129,26 +154,26 @@ void interpolationOptions() {
             Config::save();
         }
     }
-    if (config.rateMode == RateMode::Multiple || config.rateMode == RateMode::Fixed) {
-        const bool fixed = config.rateMode == RateMode::Fixed;
-        int& value = fixed ? config.fixedRate : config.multiple;
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12);
-        ImGui::SliderInt("##rate", &value, fixed ? 60 : 2, fixed ? 1980 : 33,
-            fixed ? "%d fps" : "%d ×", ImGuiSliderFlags_AlwaysClamp);
-        if (ImGui::IsItemDeactivatedAfterEdit()) Config::save();
-    }
-    ImGui::BeginDisabled(config.rateMode == RateMode::Off);
+    if (config.rateMode == RateMode::Multiple || config.rateMode == RateMode::Fixed)
+        rateInput(config.rateMode == RateMode::Fixed);
     if (ImGui::Checkbox(tr("自机与子机", "Player and options", "自機とオプション"), &config.playerBody)) Config::save();
     ImGui::SameLine();
     if (ImGui::Checkbox(tr("自机弹", "Player shots", "自機ショット"), &config.playerShots)) Config::save();
     ImGui::SameLine();
     if (ImGui::Checkbox(tr("敌弹", "Enemy bullets", "敵弾"), &config.enemyBullets)) Config::save();
-    ImGui::EndDisabled();
 }
 
 void configTab() {
     auto& config = Config::current;
     ImGui::Text("%s: OutsideSTGPatch.ini", tr("当前配置文件", "Active config", "設定ファイル"));
+    if (ImGui::Button(tr("重置当前配置文件", "Reset current config", "現在の設定をリセット"))) {
+        config = Settings{};
+        Config::save();
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", tr("将当前游戏的所有设置恢复为默认值，包括语言和面板快捷键。",
+            "Restore all settings for this game, including the language and overlay key.",
+            "言語とパネルのキーを含む、このゲームのすべての設定を初期値に戻します。"));
     ImGui::Separator();
     ImGui::TextDisabled("[Imgui]");
     option(tr("启用游戏内面板", "Enable overlay", "ゲーム内パネルを有効にする"), config.overlay,
