@@ -1,5 +1,13 @@
 # Changelog
 
+- **Fixed Method B interpolation for several special attacks, options, and barriers in both games.** (`34d3111`)
+
+  In Like Dreamer, both carrot attacks now follow their direction of travel as they spin, slow down, and bounce. The green barrier and its six orbiting lights move with the player. Direction indicators stay at the playfield edge when enemy bullets leave the screen.
+
+  In CosmoDreamer, some attacks use two overlapping sprites. Moving only one could leave the other paired with the next shot. Both now move together. Interpolation also covers the gem as it follows the player, option turns, the opening movement of certain bombs, the barrier and its 24 lights, and attacks that orbit the player. The expanding effect at the player's position is now excluded from player interpolation.
+
+  “Player and options” controls the gem. “Player shots” controls its projectiles and the segments of the steerable laser. We have yet to confirm whether Like Dreamer has a continuous laser that needs separate interpolation.
+
 - **Added a bottom-left presentation rate readout that keeps updating when you switch windows.** (`6c5318c`)
 
   Enable “Show present rate at bottom left” in Config to check the actual rate without opening Info. It defaults to off (`ShowOverlay=0` under `[Imgui]`). The counter measures successful presentations every half second, including extra frames. It also works with interpolation off.
