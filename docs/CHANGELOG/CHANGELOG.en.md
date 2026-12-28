@@ -1,5 +1,13 @@
 # Changelog
 
+- **Added CosmoDreamer v2.40 support and moved each game's integration into its own source file.** (`e5788ca`)
+
+  Double-click `osp_loader.exe` in the CosmoDreamer folder to start the game with the patch. The trilingual menu lets you configure Flip Discard and Method B frame interpolation and view interpolation statistics. Each game keeps its own settings in `OutsideSTGPatch.ini` in its game folder.
+
+  The games store input and motion data differently, so each integration handles scene detection and motion data separately. Both share the layer cache and presentation scheduler. CosmoDreamer has separate interpolation controls for the player and options, player shots, and enemy bullets. Menus and paused scenes retain the target presentation rate. Interpolation stops during replay fast-forward.
+
+  Some special player attacks remain unsupported. Lasers have no dedicated handling yet.
+
 - **Added Method B frame interpolation for Like Dreamer with separate controls for the player and options, player shots, and enemy bullets.** (`6a4f8f4`)
 
   To smooth motion on high-refresh-rate displays, Method B extrapolates positions from game input and object movement data. Game logic still runs at 60 fps. Extra frames redraw the visible dialogue text so letters appear at the original pace and sound effects play only once.
