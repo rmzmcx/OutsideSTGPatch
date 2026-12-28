@@ -15,6 +15,7 @@ enum class RateMode { Off, Display, Whole, Multiple, Fixed };
 struct Settings {
     bool overlay = true;
     bool hint = true;
+    bool showRate = false;
     bool showInterpolation = false;
     bool playerBody = true;
     bool playerShots = true;

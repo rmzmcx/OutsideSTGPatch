@@ -47,6 +47,7 @@ constexpr struct {
 } options[] = {
     {L"Imgui", L"UseInGameImguiOverlay", &Settings::overlay},
     {L"Imgui", L"ShowPatchAppliedMessage", &Settings::hint},
+    {L"Imgui", L"ShowOverlay", &Settings::showRate},
     {L"Imgui", L"ShowInterpolationDiagnostics", &Settings::showInterpolation},
     {L"Rendering", L"ForceFlipDiscard", &Settings::flipDiscard},
     {L"Rendering", L"PlayerBody", &Settings::playerBody},

@@ -59,11 +59,11 @@ HRESULT createLegacy(const DXGI_SWAP_CHAIN_DESC* desc, IDXGISwapChain** chain) {
 
 HRESULT dispatch(void* object, uintptr_t argument, UINT flags) {
     // Slot 8 is also used for adapter and RTV GetDesc. Preserve their full-width pointers.
-    if (reinterpret_cast<uintptr_t>(_ReturnAddress()) != presentReturn)
+    if (reinterpret_cast<uintptr_t>(_ReturnAddress()) != presentReturn || (flags & DXGI_PRESENT_TEST))
         return gameDispatch(object, argument, flags);
     const UINT interval = MethodB::presenting() ? 0 : static_cast<UINT>(argument);
     const HRESULT result = Overlay::present(static_cast<IDXGISwapChain*>(object), interval, flags);
-    if (result == S_OK && !(flags & DXGI_PRESENT_TEST)) MethodB::onPresented();
+    if (result == S_OK) MethodB::onPresented();
     return result;
 }
 

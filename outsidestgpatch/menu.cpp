@@ -183,6 +183,10 @@ void configTab() {
     option(tr("显示启动提示", "Show startup notice", "起動時に通知を表示"), config.hint,
         tr("启动时在右下角显示打开面板的按键。", "Show the overlay key at startup.",
             "起動時に画面右下にパネルのキーを表示します。"), false);
+    option(tr("左下角显示呈现帧率", "Show present rate at bottom left", "左下に表示フレームレートを表示"), config.showRate,
+        tr("每半秒统计实际呈现的帧数，包括补帧。切换到其他窗口时继续显示。",
+            "Count successful presents every half second, including extra frames, even when the game loses focus.",
+            "補間を含む実際の表示回数を 0.5 秒ごとに集計します。別のウィンドウに切り替えても表示します。"), false);
     option(tr("显示补帧状况", "Show interpolation status", "補間状況を表示"), config.showInterpolation,
         tr("在信息页显示实际补帧数、计划补帧数和各类对象数量。",
             "Show presented and planned extra frames and object counts in Info.",
